@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Team Desk</title>
 <!-- iPhoneのホーム画面用 -->
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -12,52 +12,223 @@
 <!-- Android・PC用 -->
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#0E8C96">
-<style>
-  :root { --bg: #f5f5f7; --panel: #fff; --text: #1d1d1f; --sub: #6e6e73; --accent: #0E8C96; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #1c1c1e; --panel: #2c2c2e; --text: #f5f5f7; --sub: #a1a1a6; } }
+<meta name="theme-color" content="#f5f5f7">
+<!-- ロゴの文字（TeamPort と同じ書体） -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@800&display=swap" media="print" onload="this.media='all'">
+<style id="shellStyle">
+  :root { --bg: #f5f5f7; --panel: #fff; --text: #1d1d1f; --sub: #6e6e73; --line: #d2d2d7; --accent: #0E8C96; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1c1c1e; --panel: #2c2c2e; --text: #f5f5f7; --sub: #a1a1a6; --line: #48484a; } }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px;
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
     background: var(--bg); color: var(--text); font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; }
-  .card { background: var(--panel); border-radius: 18px; padding: 28px 22px; max-width: 420px; width: 100%; text-align: center; box-shadow: 0 2px 14px rgba(0,0,0,.08); }
-  img { width: 84px; height: 84px; border-radius: 19px; }
+  .card { max-width: 420px; width: 100%; text-align: center; }
+  .logo { width: 84px; height: 84px; border-radius: 19px; }
   h1 { font-size: 22px; margin: 12px 0 4px; }
   .sub { color: var(--sub); font-size: 13px; }
-  a.btn { display: block; margin: 20px 0 6px; padding: 13px; border-radius: 12px; background: var(--accent); color: #fff; text-decoration: none; font-weight: 700; }
+  .btn { display: block; width: 100%; margin: 20px 0 6px; padding: 14px; border: 0; border-radius: 12px; background: var(--accent); color: #fff; text-decoration: none; font: inherit; font-weight: 700; }
+  .btn:disabled { opacity: .5; }
+  .coderow { display: flex; gap: 8px; margin-top: 8px; }
+  .coderow input { flex: 1; min-width: 0; font: inherit; font-size: 17px; text-align: center; letter-spacing: .1em; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); }
+  .coderow button { font: inherit; padding: 10px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--accent); font-weight: 600; }
+  .err { color: #d9363e; min-height: 1.6em; font-size: 14px; }
   ol { text-align: left; padding-left: 22px; margin: 18px 0 0; font-size: 14px; }
   li { margin: 6px 0; }
-  .hidden { display: none; }
+  .bigcode { font-size: 30px; font-weight: 700; letter-spacing: .14em; margin: 6px 0; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <div class="card">
-  <img src="apple-touch-icon.png" alt="">
+  <img class="logo" src="apple-touch-icon.png" alt="">
   <h1>Team Desk</h1>
-  <div class="sub" id="msg">Team Desk を開いています…</div>
-  <a class="btn" id="open" href="https://script.google.com/a/macros/onetoone-jp.com/s/AKfycbzcV9SHcIt98eAxcGZzXXMUuFulX42DrPRY-chatCgJnLOoBjlT2416dktLeIrJBQ/exec">Team Desk を開く</a>
-  <div id="howto" class="hidden">
+  <div class="sub" id="msg">読み込み中…</div>
+  <div id="login" hidden>
+    <button class="btn" id="loginBtn">会社のGoogleアカウントでログイン</button>
+    <p class="err" id="err" role="alert"></p>
+    <p class="sub">ログイン後に確認コードが表示されたままのときは、ここに入れてください。</p>
+    <form class="coderow" id="codeForm">
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="確認コード（8けた）" aria-label="確認コード">
+      <button>決定</button>
+    </form>
+  </div>
+  <div id="retry" hidden><button class="btn" id="retryBtn">もう一度読み込む</button></div>
+  <div id="howto" hidden>
     <ol>
+      <li>前に追加した Team Desk のアイコンがある場合は、先に<b>削除</b>する</li>
       <li>画面下（iPadは上）の <b>共有ボタン</b>（□に↑のマーク）を押す</li>
-      <li><b>「ホーム画面に追加」</b>を選ぶ（見当たらないときは、一覧を下へスクロール）</li>
-      <li>名前が「Team Desk」になっていることを確認して<b>「追加」</b></li>
+      <li><b>「ホーム画面に追加」</b>を選び、「Webアプリとして開く」が<b>オン</b>なのを確認して<b>「追加」</b></li>
+      <li>追加されたアイコンから開き、最初の1回だけ会社の Google アカウントでログインする</li>
     </ol>
-    <p class="sub">ホーム画面のアイコンから開くと、Team Desk がすぐ開きます。初回だけ会社の Google アカウントでのログインが必要な場合があります。</p>
   </div>
 </div>
 <script>
-  // Team Desk の本体（会社の Google アカウントでログインした人だけが使えます）
-  var TARGET = "https://script.google.com/a/macros/onetoone-jp.com/s/AKfycbzcV9SHcIt98eAxcGZzXXMUuFulX42DrPRY-chatCgJnLOoBjlT2416dktLeIrJBQ/exec";
-  var ua = navigator.userAgent;
-  var isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  var fromHome = window.navigator.standalone === true;
-  if (isIOS && !fromHome) {
-    // iPhone・iPad の Safari で開いたとき：ホーム画面に追加できるよう、このページにとどまる
-    document.getElementById('msg').textContent = 'このページをホーム画面に追加すると、ロゴのアイコンから Team Desk を開けます。';
-    document.getElementById('howto').classList.remove('hidden');
-  } else {
-    // ホーム画面のアイコンから開いたとき・パソコンや Android：すぐに Team Desk へ
-    location.replace(TARGET);
+(function () {
+  'use strict';
+  // Team Desk 本体（会社の Google アカウントでログインした人だけが開ける。PCの表示とアプリのログインに使う）
+  var TARGET = 'https://script.google.com/a/macros/onetoone-jp.com/s/AKfycbzcV9SHcIt98eAxcGZzXXMUuFulX42DrPRY-chatCgJnLOoBjlT2416dktLeIrJBQ/exec';
+  // アプリの通信先（Mac同期API）。ログイン証がないと何も返さない
+  var API = 'https://script.google.com/macros/s/AKfycbyYkH6dlFc_0lBeMflUl_gTPwVlD-JHT3URhSw-lX9AKVOgds0q98VFXJ9pM5oKWP5a/exec';
+  var K_TOKEN = 'teamdesk.app.token', K_NONCE = 'teamdesk.app.nonce', K_SRC = 'teamdesk.app.source';
+
+  var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var isApp = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  var mounted = '';   // 動かしている画面の ver.
+
+  function $(id) { return document.getElementById(id); }
+  function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function set(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) { /* 保存できない */ } }
+
+  function call(fn, args) {
+    return fetch(API, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ app: 1, fn: fn, args: args || [], token: get(K_TOKEN) }) })
+      .catch(function () { throw new Error('通信できませんでした。電波を確認してください。'); })
+      .then(function (r) {
+        return r.json().catch(function () { throw new Error('サーバーが応答しませんでした。少し待ってからもう一度お試しください。'); });
+      })
+      .then(function (j) {
+        if (j.error === 'APP_LOGIN') {
+          set(K_TOKEN, '');
+          if (mounted) location.reload();   // ログインの期限切れ → ログイン画面へ
+          throw new Error('ログインの期限が切れました。もう一度ログインしてください。');
+        }
+        if (j.error) throw new Error(j.error);
+        if (!('result' in j)) throw new Error('サーバーの準備ができていません。管理者に連絡してください。');
+        return j.result;
+      });
   }
+
+  // ---------------------------------------------------------------- ログイン
+  function newNonce() {
+    var a = new Uint8Array(16); crypto.getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+  function showLogin(error) {
+    $('msg').textContent = '最初の1回だけ、ログインが必要です。';
+    $('login').hidden = false; $('retry').hidden = true;
+    $('err').textContent = error || '';
+  }
+  function login(code) {
+    $('msg').textContent = 'ログインしています…';
+    $('login').hidden = true;
+    return call('login', [get(K_NONCE), code]).then(function (r) {
+      set(K_TOKEN, r.token); set(K_NONCE, '');
+      start();
+    }).catch(function (e) { showLogin(e.message); });
+  }
+  $('loginBtn').addEventListener('click', function () {
+    if (!get(K_NONCE)) set(K_NONCE, newNonce());
+    location.href = TARGET + '?app=' + get(K_NONCE);
+  });
+  $('codeForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var c = $('code').value.replace(/[０-９]/g, function (d) { return String.fromCharCode(d.charCodeAt(0) - 0xFEE0); }).replace(/\D/g, '');
+    if (c.length !== 8) { $('err').textContent = '8けたの数字を入れてください。'; return; }
+    if (!get(K_NONCE)) { $('err').textContent = '先に上のボタンからログインしてください。'; return; }
+    login(c);
+  });
+
+  // ---------------------------------------------------------------- 画面を動かす
+  function cached() {
+    try { var o = JSON.parse(get(K_SRC)); return o && o.version && o.html ? o : null; } catch (e) { return null; }
+  }
+  function fetchSource() {
+    return call('getClientSource').then(function (src) { set(K_SRC, JSON.stringify(src)); return src; });
+  }
+  function start() {
+    var src = cached();
+    if (src) { mount(src); return; }
+    $('msg').textContent = '読み込み中…';
+    $('retry').hidden = true;
+    fetchSource().then(mount).catch(function (e) {
+      if (!get(K_TOKEN)) { showLogin(e.message); return; }
+      $('msg').textContent = e.message; $('retry').hidden = false;
+    });
+  }
+  $('retryBtn').addEventListener('click', start);
+
+  /** 本体の画面が使う google.script の代わり */
+  function runner(ok, ng) {
+    return new Proxy({}, { get: function (_, name) {
+      if (name === 'withSuccessHandler') return function (f) { return runner(f, ng); };
+      if (name === 'withFailureHandler') return function (f) { return runner(ok, f); };
+      return function () {
+        call(name, Array.prototype.slice.call(arguments)).then(function (r) {
+          return name === 'getBootstrap' ? keepLatest(r) : r;
+        }).then(function (r) { if (ok) ok(r); }, function (e) { if (ng) ng(e); });
+      };
+    } });
+  }
+  /** 本体が新しい ver. になっていたら、画面も取り直して開き直す（入力中は待つ） */
+  function keepLatest(r) {
+    if (!r || !r.version || r.version === mounted) return r;
+    var a = document.activeElement;
+    if (document.querySelector('dialog[open]') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return r;
+    return fetchSource().then(function (src) {
+      if (src.version === mounted) return r;
+      if (!cached() || cached().version !== src.version) return r;   // 端末に保存できないときは開き直さない
+      location.reload();
+      return new Promise(function () {});
+    }, function () { return r; });
+  }
+  var hist = {
+    push: function (s) { history.pushState(s, ''); },
+    replace: function (s) { history.replaceState(s, ''); },
+    setChangeHandler: function (f) {
+      var skip = false;
+      window.addEventListener('popstate', function (e) {
+        if (skip) { skip = false; return; }
+        // iPhoneのアプリは「戻る」で閉じないので、最初の画面より手前には戻さない
+        if (isIOS && e.state && e.state.td === 'root' && !document.querySelector('dialog[open]')) { skip = true; history.forward(); return; }
+        f({ state: e.state });
+      });
+    }
+  };
+
+  function mount(src) {
+    mounted = src.version;
+    window.google = { script: { run: runner(), history: hist } };
+    window.TEAMDESK_APP = { logout: function () {
+      var done = function () { set(K_TOKEN, ''); set(K_SRC, ''); location.reload(); };
+      call('logout').then(done, done);
+    } };
+    var d = new DOMParser().parseFromString(src.html, 'text/html');
+    var root = document.documentElement;
+    root.setAttribute('data-app', '1');
+    // iPhone：入力欄を押したときに画面が拡大しないように
+    if (isIOS) document.querySelector('meta[name=viewport]').content = 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover';
+    $('shellStyle').remove();
+    d.querySelectorAll('head style').forEach(function (s) { document.head.appendChild(document.importNode(s, true)); });
+    document.body.innerHTML = d.body.innerHTML;
+    // 画面上端（時計の部分）の色をヘッダーに合わせる
+    var paint = function () { document.querySelector('meta[name=theme-color]').content = getComputedStyle(root).getPropertyValue('--bg').trim(); };
+    new MutationObserver(paint).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
+    paint();
+    document.body.querySelectorAll('script').forEach(function (o) {
+      var s = document.createElement('script'); s.textContent = o.textContent; o.replaceWith(s);
+    });
+  }
+
+  // ---------------------------------------------------------------- 起動
+  var m = /^#code=(\d{8})$/.exec(location.hash);
+  if (m) history.replaceState(null, '', location.pathname);
+  if (m && get(K_NONCE)) {
+    login(m[1]);
+  } else if (m && !isApp) {
+    // アプリとは別のブラウザに戻ってきたとき：コードを見せて、アプリで入れてもらう
+    $('msg').innerHTML = 'ホーム画面の Team Desk を開き、次の確認コードを入れてください。<div class="bigcode">' + m[1] + '</div>他の人には教えないでください。';
+  } else if (isApp) {
+    if (get(K_TOKEN)) start(); else showLogin();
+  } else if (isIOS) {
+    // iPhone・iPad の Safari で開いたとき：ホーム画面に追加できるよう、このページにとどまる
+    $('msg').textContent = 'ホーム画面に追加すると、アプリとして使えます。';
+    $('howto').hidden = false;
+  } else {
+    location.replace(TARGET);   // パソコンなど：本体へ
+  }
+})();
 </script>
 </body>
 </html>
