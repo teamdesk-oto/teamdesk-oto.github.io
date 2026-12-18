@@ -62,6 +62,16 @@
       <li>追加されたアイコンから開き、最初の1回だけ会社の Google アカウントでログインする</li>
     </ol>
   </div>
+  <div id="howtoAndroid" hidden>
+    <button class="btn" id="installBtn" hidden>アプリをインストール</button>
+    <ol>
+      <li>前に追加した Team Desk のアイコンがある場合は、先に<b>削除</b>する</li>
+      <li><span id="installStep">画面右上の<b>「︙」</b>を押す（Samsung のブラウザは右下の「≡」）</span></li>
+      <li id="installStep2"><b>「ホーム画面に追加」</b>→<b>「インストール」</b>を選ぶ</li>
+      <li>追加されたアイコンから開き、最初の1回だけ会社の Google アカウントでログインする</li>
+    </ol>
+    <p><a class="sub" id="openWeb">インストールせずにブラウザで開く</a></p>
+  </div>
 </div>
 <script>
 (function () {
@@ -70,9 +80,11 @@
   var TARGET = 'https://script.google.com/a/macros/onetoone-jp.com/s/AKfycbzcV9SHcIt98eAxcGZzXXMUuFulX42DrPRY-chatCgJnLOoBjlT2416dktLeIrJBQ/exec';
   // アプリの通信先（Mac同期API）。ログイン証がないと何も返さない
   var API = 'https://script.google.com/macros/s/AKfycbyYkH6dlFc_0lBeMflUl_gTPwVlD-JHT3URhSw-lX9AKVOgds0q98VFXJ9pM5oKWP5a/exec';
-  var K_TOKEN = 'teamdesk.app.token', K_NONCE = 'teamdesk.app.nonce', K_SRC = 'teamdesk.app.source';
+  var K_TOKEN = 'teamdesk.app.token', K_NONCE = 'teamdesk.app.nonce', K_SRC = 'teamdesk.app.source', K_NOTE = 'teamdesk.app.notice';
 
   var isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // 画面の大きい Android（折りたたみ・タブレット）の Chrome は、PC のふりをすることがある
+  var isAndroid = /Android/.test(navigator.userAgent) || (/Linux/.test(navigator.platform) && navigator.maxTouchPoints > 0 && !/CrOS/.test(navigator.userAgent));
   var isApp = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
   var mounted = '';   // 動かしている画面の ver.
 
@@ -92,6 +104,17 @@
           set(K_TOKEN, '');
           if (mounted) location.reload();   // ログインの期限切れ → ログイン画面へ
           throw new Error('ログインの期限が切れました。もう一度ログインしてください。');
+        }
+        var stopped = /NOT_MEMBER:(.*)/.exec(String(j.error || ''));
+        if (stopped) {
+          // 利用を停止された人：端末のログイン証と画面を消し、ページごと開き直してログイン画面に戻す
+          set(K_TOKEN, ''); set(K_SRC, '');
+          var note = 'このアカウント（' + stopped[1].trim() + '）は、メンバーに登録されていません。管理者に追加を依頼してください。';
+          if (!mounted) throw new Error(note);
+          try { sessionStorage.setItem(K_NOTE, note); } catch (e) { /* 案内なしで戻る */ }
+          document.body.textContent = '';
+          location.reload();
+          return new Promise(function () {});
         }
         if (j.error) throw new Error(j.error);
         if (!('result' in j)) throw new Error('サーバーの準備ができていません。管理者に連絡してください。');
@@ -220,11 +243,38 @@
     // アプリとは別のブラウザに戻ってきたとき：コードを見せて、アプリで入れてもらう
     $('msg').innerHTML = 'ホーム画面の Team Desk を開き、次の確認コードを入れてください。<div class="bigcode">' + m[1] + '</div>他の人には教えないでください。';
   } else if (isApp) {
-    if (get(K_TOKEN)) start(); else showLogin();
+    var note = '';
+    try { note = sessionStorage.getItem(K_NOTE) || ''; sessionStorage.removeItem(K_NOTE); } catch (e) { /* 案内なし */ }
+    if (get(K_TOKEN)) start(); else showLogin(note);
   } else if (isIOS) {
     // iPhone・iPad の Safari で開いたとき：ホーム画面に追加できるよう、このページにとどまる
     $('msg').textContent = 'ホーム画面に追加すると、アプリとして使えます。';
     $('howto').hidden = false;
+  } else if (isAndroid) {
+    // Android のブラウザで開いたとき：インストールできるよう、このページにとどまる
+    $('msg').textContent = 'ホーム画面に追加すると、アプリとして使えます。';
+    $('openWeb').href = TARGET;
+    $('howtoAndroid').hidden = false;
+    var prompt = null;
+    var menuStep = $('installStep').innerHTML;
+    // ブラウザのメニューから追加する手順に戻す（ボタンは1回しか使えない）
+    var useMenu = function () { prompt = null; $('installBtn').hidden = true; $('installStep').innerHTML = menuStep; $('installStep2').hidden = false; };
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault(); prompt = e;
+      $('installBtn').hidden = false;
+      $('installStep').innerHTML = '上の<b>「アプリをインストール」</b>を押す';
+      $('installStep2').hidden = true;
+    });
+    $('installBtn').addEventListener('click', function () { if (!prompt) { useMenu(); return; }
+      var p = prompt;
+      Promise.resolve(p.prompt()).then(function () { return p.userChoice; }).then(function (r) {
+        if (!r || r.outcome !== 'accepted') useMenu();
+      }).catch(useMenu);
+    });
+    window.addEventListener('appinstalled', function () {
+      $('installBtn').hidden = true;
+      $('msg').textContent = 'インストールできました。ホーム画面のアイコンから開いてください。';
+    });
   } else {
     location.replace(TARGET);   // パソコンなど：本体へ
   }
